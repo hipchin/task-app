@@ -6,11 +6,13 @@ export function AutoTextarea({
   value,
   onChange,
   maxLength,
+  'aria-describedby': describedBy,
 }: {
   id: string
   value: string
   onChange: (v: string) => void
   maxLength?: number
+  'aria-describedby'?: string
 }) {
   const ref = useRef<HTMLTextAreaElement>(null)
   useLayoutEffect(() => {
@@ -27,6 +29,7 @@ export function AutoTextarea({
       value={value}
       rows={4}
       maxLength={maxLength}
+      aria-describedby={describedBy}
       onChange={(e) => onChange(e.target.value)}
     />
   )

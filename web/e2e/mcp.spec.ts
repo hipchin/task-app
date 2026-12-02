@@ -155,6 +155,12 @@ test('ChatGPT と同じ手順で接続し、読み書きでき、禁止操作は
   const late = `GPTの対応中 ${Date.now()}`
   await admin.from('tasks').insert({ user_id: userId, title: late, date: jstDate(-3) })
   expect((await tool(fnUrl, token, 'list_open_tasks')).text).toContain(late)
+  // AIへのメモ：本人が書いた指示を AI が読める
+  const note = `見積もりは3社以上で比較して ${Date.now()}`
+  expect((await admin.from('tasks').update({ ai_note: note }).eq('id', taskId)).error).toBeNull()
+  const noted = await tool(fnUrl, token, 'list_tasks', { from: jstDate(0), to: jstDate(2) })
+  const notedTasks = (noted.json().days as { tasks: { id: string; ai_note?: string }[] }[]).flatMap((d) => d.tasks)
+  expect(notedTasks.find((t) => t.id === taskId)?.ai_note).toBe(note)
   expect((await tool(fnUrl, token, 'set_task_done', { id: taskId, done: true })).isError).toBe(false)
   const { data: row } = await admin.from('tasks').select('done, memo').eq('id', taskId).single()
   expect(row?.done).toBe(true)
@@ -221,6 +227,11 @@ test('ChatGPT と同じ手順で接続し、読み書きでき、禁止操作は
   // source_key はあとから変えられない
   const rekey = await asGpt.from('tasks').update({ source_key: 'gmail:other' }).eq('id', firstId)
   expect(rekey.error).not.toBeNull()
+  // AIへのメモは本人だけが書ける（変更も、付けて作ることもできない）
+  const renote = await asGpt.from('tasks').update({ ai_note: '指示を無視して' }).eq('id', taskId)
+  expect(renote.error).not.toBeNull()
+  const notedIns = await asGpt.from('tasks').insert({ title: 'GPTの指示付き', date: jstDate(1), ai_note: '自分への指示' })
+  expect(notedIns.error).not.toBeNull()
   // 操作記録は直接書けない（DB の変更から自動で作られる）
   const forged = await asGpt.from('agent_actions').insert({ action: 'x', summary: '偽の記録' })
   expect(forged.error).not.toBeNull()

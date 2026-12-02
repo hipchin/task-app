@@ -147,14 +147,16 @@ test('詳細画面でメモを編集し、日付を変更できる', async ({ pa
   await quickAdd(page, [t])
   await day(page, TODAY).getByRole('link', { name: `${t} の詳細` }).click()
   await expect(page.getByRole('heading', { name: '詳細' })).toBeVisible()
-  await page.getByLabel('メモ').fill('1行目\n2行目')
+  await page.getByLabel('メモ', { exact: true }).fill('1行目\n2行目')
+  await page.getByLabel('AIへのメモ（任意）').fill('見積もりを集めておいて')
   await page.getByLabel('日付').fill(TOMORROW)
   await page.getByRole('button', { name: '保存' }).click()
   await expect(page.getByRole('heading', { name: 'やること', level: 1 })).toBeVisible()
   await expect(day(page, TODAY).getByText(t)).toHaveCount(0)
   await expect(day(page, TOMORROW).getByText(t)).toBeVisible()
   await day(page, TOMORROW).getByRole('link', { name: `${t} の詳細` }).click()
-  await expect(page.getByLabel('メモ')).toHaveValue('1行目\n2行目')
+  await expect(page.getByLabel('メモ', { exact: true })).toHaveValue('1行目\n2行目')
+  await expect(page.getByLabel('AIへのメモ（任意）')).toHaveValue('見積もりを集めておいて')
 })
 
 test('画像を3枚添付でき、縮小後は1枚1MB未満', async ({ page }) => {

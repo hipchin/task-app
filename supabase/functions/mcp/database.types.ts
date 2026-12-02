@@ -127,14 +127,14 @@ isOneToOne: false
                   ]
                 },"tasks": {
                   Row: {
-                    "created_at": string,"date": string,"done": boolean,"done_at": string | null,"due_date": string | null,"id": string,"memo": string,"notified_at": string | null,"remind_at": string | null,"sort_order": number,"source_key": string | null,"title": string,"updated_at": string,"user_id": string
+                    "ai_note": string,"created_at": string,"date": string,"done": boolean,"done_at": string | null,"due_date": string | null,"id": string,"memo": string,"notified_at": string | null,"remind_at": string | null,"sort_order": number,"source_key": string | null,"title": string,"updated_at": string,"user_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"date": string,"done"?: boolean,"done_at"?: string | null,"due_date"?: string | null,"id"?: string,"memo"?: string,"notified_at"?: string | null,"remind_at"?: string | null,"sort_order"?: number,"source_key"?: string | null,"title": string,"updated_at"?: string,"user_id"?: string
+                    "ai_note"?: string,"created_at"?: string,"date": string,"done"?: boolean,"done_at"?: string | null,"due_date"?: string | null,"id"?: string,"memo"?: string,"notified_at"?: string | null,"remind_at"?: string | null,"sort_order"?: number,"source_key"?: string | null,"title": string,"updated_at"?: string,"user_id"?: string
                   }
                   Update: {
-                    "created_at"?: string,"date"?: string,"done"?: boolean,"done_at"?: string | null,"due_date"?: string | null,"id"?: string,"memo"?: string,"notified_at"?: string | null,"remind_at"?: string | null,"sort_order"?: number,"source_key"?: string | null,"title"?: string,"updated_at"?: string,"user_id"?: string
+                    "ai_note"?: string,"created_at"?: string,"date"?: string,"done"?: boolean,"done_at"?: string | null,"due_date"?: string | null,"id"?: string,"memo"?: string,"notified_at"?: string | null,"remind_at"?: string | null,"sort_order"?: number,"source_key"?: string | null,"title"?: string,"updated_at"?: string,"user_id"?: string
                   }
                   Relationships: [
                     
@@ -147,7 +147,8 @@ isOneToOne: false
           Functions: {
             "append_task_memo":
 { Args: { "p_task_id": string,"p_text": string }; Returns: {
-              "created_at": string,
+              "ai_note": string,
+"created_at": string,
 "date": string,
 "done": boolean,
 "done_at": string | null,

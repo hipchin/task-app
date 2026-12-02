@@ -41,11 +41,12 @@ function TaskForm({ task }: { task: Task }) {
   const [date, setDate] = useState(task.date)
   const [due, setDue] = useState(task.due_date ?? '')
   const [memo, setMemo] = useState(task.memo)
+  const [aiNote, setAiNote] = useState(task.ai_note)
   const [done, setDone] = useState(task.done)
   const [remind, setRemind] = useState(task.remind_at ? isoToJstLocal(task.remind_at) : '')
   const [errors, setErrors] = useState<{ title?: string; date?: string; due?: string; form?: string }>({})
   const [confirmDelete, setConfirmDelete] = useState(false)
-  const ids = { title: useId(), date: useId(), due: useId(), memo: useId(), remind: useId(), done: useId() }
+  const ids = { title: useId(), date: useId(), due: useId(), memo: useId(), aiNote: useId(), remind: useId(), done: useId() }
 
   const save = () => {
     const next: typeof errors = {}
@@ -63,6 +64,7 @@ function TaskForm({ task }: { task: Task }) {
     if (date !== task.date) patch.date = date
     if ((due || null) !== task.due_date) patch.due_date = due || null
     if (memo !== task.memo) patch.memo = memo
+    if (aiNote !== task.ai_note) patch.ai_note = aiNote
     if (done !== task.done) {
       patch.done = done
       patch.done_at = done ? new Date().toISOString() : null
@@ -171,6 +173,22 @@ function TaskForm({ task }: { task: Task }) {
               メモ
             </label>
             <AutoTextarea id={ids.memo} value={memo} onChange={setMemo} maxLength={20000} />
+          </div>
+
+          <div className="field">
+            <label className="field-label" htmlFor={ids.aiNote}>
+              AIへのメモ（任意）
+            </label>
+            <AutoTextarea
+              id={ids.aiNote}
+              value={aiNote}
+              onChange={setAiNote}
+              maxLength={2000}
+              aria-describedby={`${ids.aiNote}-hint`}
+            />
+            <p id={`${ids.aiNote}-hint`} className="field-hint">
+              連携中のAI（ChatGPT など）への指示です。AIはこの欄を読むだけで、書き換えられません。
+            </p>
           </div>
 
           <div className="field">
