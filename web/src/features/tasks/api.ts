@@ -185,6 +185,7 @@ export function useAddTask() {
         due_date: null,
         user_id: '',
         memo: '',
+        ai_note: '',
         done: false,
         done_at: null,
         remind_at: null,
@@ -229,7 +230,7 @@ export function useToggleTask() {
   })
 }
 
-export type TaskPatch = Partial<Pick<Task, 'title' | 'memo' | 'date' | 'due_date' | 'done' | 'remind_at' | 'notified_at' | 'done_at'>>
+export type TaskPatch = Partial<Pick<Task, 'title' | 'memo' | 'ai_note' | 'date' | 'due_date' | 'done' | 'remind_at' | 'notified_at' | 'done_at'>>
 
 export function useUpdateTask() {
   const qc = useQueryClient()

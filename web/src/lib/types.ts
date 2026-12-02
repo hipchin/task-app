@@ -7,6 +7,8 @@ export interface Task {
   user_id: string
   title: string
   memo: string
+  /** AIへのメモ：本人が連携先の AI に宛てた指示。AI からは変更できない */
+  ai_note: string
   date: DateStr
   due_date: DateStr | null
   done: boolean
