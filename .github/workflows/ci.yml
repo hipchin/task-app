@@ -1,0 +1,26 @@
+name: CI
+
+# 共通ハーネス（docs/harness/DEFINITION_OF_DONE.md）のマージ基準のため、
+# PRのたびにリントと単体テストを実行する（deploy.yml は main への push 時のみ）。
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npm test
