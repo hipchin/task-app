@@ -42,6 +42,8 @@ export default defineConfig({
       },
       workbox: {
         globPatterns: ['**/*.{js,css,html,svg,png,ico,webmanifest}'],
+        // 起動画面の画像は iOS がホーム画面に追加するときに取るだけなので、端末に事前保存しない
+        globIgnores: ['splash/**'],
         navigateFallback: `${base}index.html`,
         // 連携の同意画面は、古いバージョンがキャッシュに残っていても必ず最新を取りに行く（SPEC Phase 3）
         navigateFallbackDenylist: [/\/oauth\//],
