@@ -5,6 +5,7 @@ import { clearPersistedCache } from '../../lib/queryClient'
 import { errorMessage } from '../../lib/errors'
 import { checkForUpdate } from '../../lib/appUpdate'
 import { ConnectSection } from '../connect/ConnectSection'
+import { clearStartupLog, readStartupLog, type StartupRecord } from '../../lib/startupTiming'
 
 type UpdateState = 'idle' | 'checking' | 'updating' | 'latest' | 'unsupported' | 'error'
 
@@ -47,6 +48,70 @@ function UpdateSection() {
         <p className={state === 'error' ? 'field-error' : 'field-hint'} role="status">
           {message}
         </p>
+      ) : null}
+    </section>
+  )
+}
+
+const STAGE_LABELS: [keyof StartupRecord['stages'], string][] = [
+  ['js', 'JS'],
+  ['render', '描画'],
+  ['restored', '復元'],
+  ['listShown', '一覧'],
+  ['listFresh', '最新'],
+]
+
+function seconds(ms: number | null | undefined): string {
+  return ms == null ? '—' : (ms / 1000).toFixed(2)
+}
+
+function formatAt(iso: string): string {
+  const d = new Date(iso)
+  const pad = (n: number) => String(n).padStart(2, '0')
+  return `${d.getMonth() + 1}/${d.getDate()} ${pad(d.getHours())}:${pad(d.getMinutes())}`
+}
+
+/** 起動の計測結果（遅さの原因を調べるため。原因が分かったら外す） */
+function StartupLogSection() {
+  const [log, setLog] = useState(readStartupLog)
+  return (
+    <section className="settings-section" aria-labelledby="s-startup">
+      <h2 id="s-startup" className="section-title">
+        起動の計測
+      </h2>
+      <p className="field-hint">
+        アプリを開いてからの秒数です。HTML：ページを受け取った／JS：プログラムを読み終えた／描画：最初の画面を出した／復元：端末の保存データを読んだ／一覧：一覧を出した／最新：通信で最新にした。
+      </p>
+      {log.length === 0 ? (
+        <p className="field-hint">まだ記録がありません。アプリを閉じて開き直すと記録されます。</p>
+      ) : (
+        <ol className="startup-log">
+          {log.map((r) => (
+            <li key={r.at}>
+              <span className="startup-log-head">
+                {formatAt(r.at)}・{r.sw ? '端末から配信' : '通信で取得'}
+              </span>
+              <span>
+                HTML {seconds(r.html)}
+                {STAGE_LABELS.map(([k, label]) => ` / ${label} ${seconds(r.stages[k])}`).join('')}
+              </span>
+            </li>
+          ))}
+        </ol>
+      )}
+      {log.length > 0 ? (
+        <div>
+          <button
+            type="button"
+            className="btn btn-secondary"
+            onClick={() => {
+              clearStartupLog()
+              setLog([])
+            }}
+          >
+            記録を消す
+          </button>
+        </div>
       ) : null}
     </section>
   )
@@ -107,6 +172,8 @@ export function SettingsScreen({ email }: { email: string }) {
         <ConnectSection />
 
         <UpdateSection />
+
+        <StartupLogSection />
       </div>
     </div>
   )

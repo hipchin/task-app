@@ -14,10 +14,16 @@ import { LoginScreen } from './features/settings/LoginScreen'
 import { UpdatePrompt } from './components/UpdatePrompt'
 import { TabBar } from './components/TabBar'
 import { ConsentScreen } from './features/connect/ConsentScreen'
+import { markStartup } from './lib/startupTiming'
 
 export default function App() {
   const auth = useAuth()
   const online = useOnline()
+
+  // 起動の計測：最初の描画が画面に出た時点
+  useEffect(() => {
+    requestAnimationFrame(() => markStartup('render'))
+  }, [])
 
   return (
     <>
