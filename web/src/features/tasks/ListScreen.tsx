@@ -18,6 +18,7 @@ import { openTaskNote } from '../../lib/openTasks'
 import { buildDayGroups, oldestDate, splitOpenTasks, type DayGroup } from '../../lib/listView'
 import { useRoutineLogs, useRoutines, useToggleRoutine } from '../routines/api'
 import { useToast } from '../../components/toastContext'
+import { markStartup } from '../../lib/startupTiming'
 import { Link } from '../../components/Link'
 import { IconChevronLeft, IconChevronRight, IconClip, IconPlus, IconRepeat } from '../../components/Icons'
 
@@ -110,6 +111,13 @@ export function ListScreen() {
 
   const loading = (tasksQ.isPending || routinesQ.isPending || logsQ.isPending) && !tasksQ.data
   const error = tasksQ.error ?? routinesQ.error ?? logsQ.error
+
+  // 起動の計測：一覧が出た時点と、通信で最新になった時点
+  const fresh = tasksQ.isFetchedAfterMount && !tasksQ.isPlaceholderData && !tasksQ.isFetching
+  useEffect(() => {
+    if (!loading) markStartup('listShown')
+    if (fresh) markStartup('listFresh')
+  }, [loading, fresh])
 
   const moveTo = (d: DateStr) => {
     setSelected(d)

@@ -5,6 +5,9 @@ import App from './App'
 import { dehydrateOptions, persister, PERSIST_BUSTER, PERSIST_MAX_AGE, queryClient } from './lib/queryClient'
 import { ToastProvider } from './components/Toast'
 import './index.css'
+import { markStartup, startStartupTiming } from './lib/startupTiming'
+
+startStartupTiming()
 
 const root = document.getElementById('root')
 if (!root) throw new Error('#root not found')
@@ -14,6 +17,7 @@ createRoot(root).render(
     <PersistQueryClientProvider
       client={queryClient}
       persistOptions={{ persister, maxAge: PERSIST_MAX_AGE, buster: PERSIST_BUSTER, dehydrateOptions }}
+      onSuccess={() => markStartup('restored')}
     >
       <ToastProvider>
         <App />

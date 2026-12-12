@@ -1143,6 +1143,27 @@ button:disabled {
   gap: var(--space-3);
 }
 
+.startup-log {
+  display: grid;
+  gap: var(--space-3);
+  padding: 0;
+  list-style: none;
+  font-size: var(--text-sm);
+  line-height: var(--leading-ui);
+  font-variant-numeric: tabular-nums;
+  color: var(--color-text-secondary);
+}
+
+.startup-log li {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.startup-log-head {
+  font-weight: var(--weight-semibold);
+  color: var(--color-text);
+}
+
 .section-title {
   font-size: var(--text-xl);
   font-weight: var(--weight-bold);
