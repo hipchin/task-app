@@ -127,14 +127,14 @@ isOneToOne: false
                   ]
                 },"tasks": {
                   Row: {
-                    "ai_note": string,"created_at": string,"date": string,"done": boolean,"done_at": string | null,"due_date": string | null,"id": string,"memo": string,"notified_at": string | null,"remind_at": string | null,"sort_order": number,"source_key": string | null,"title": string,"updated_at": string,"user_id": string
+                    "ai_note": string,"ai_note_done_at": string | null,"created_at": string,"date": string,"done": boolean,"done_at": string | null,"due_date": string | null,"id": string,"memo": string,"notified_at": string | null,"remind_at": string | null,"sort_order": number,"source_key": string | null,"title": string,"updated_at": string,"user_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "ai_note"?: string,"created_at"?: string,"date": string,"done"?: boolean,"done_at"?: string | null,"due_date"?: string | null,"id"?: string,"memo"?: string,"notified_at"?: string | null,"remind_at"?: string | null,"sort_order"?: number,"source_key"?: string | null,"title": string,"updated_at"?: string,"user_id"?: string
+                    "ai_note"?: string,"ai_note_done_at"?: string | null,"created_at"?: string,"date": string,"done"?: boolean,"done_at"?: string | null,"due_date"?: string | null,"id"?: string,"memo"?: string,"notified_at"?: string | null,"remind_at"?: string | null,"sort_order"?: number,"source_key"?: string | null,"title": string,"updated_at"?: string,"user_id"?: string
                   }
                   Update: {
-                    "ai_note"?: string,"created_at"?: string,"date"?: string,"done"?: boolean,"done_at"?: string | null,"due_date"?: string | null,"id"?: string,"memo"?: string,"notified_at"?: string | null,"remind_at"?: string | null,"sort_order"?: number,"source_key"?: string | null,"title"?: string,"updated_at"?: string,"user_id"?: string
+                    "ai_note"?: string,"ai_note_done_at"?: string | null,"created_at"?: string,"date"?: string,"done"?: boolean,"done_at"?: string | null,"due_date"?: string | null,"id"?: string,"memo"?: string,"notified_at"?: string | null,"remind_at"?: string | null,"sort_order"?: number,"source_key"?: string | null,"title"?: string,"updated_at"?: string,"user_id"?: string
                   }
                   Relationships: [
                     

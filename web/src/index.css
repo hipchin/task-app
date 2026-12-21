@@ -461,6 +461,11 @@ button:disabled {
   color: var(--color-text-tertiary);
 }
 
+/* AIへのメモの対応済み：形（チェック）でも区別できるので色は補助 */
+.row-icon-ai-done {
+  color: var(--color-success);
+}
+
 .row-detail {
   color: var(--color-text-tertiary);
 }
@@ -813,6 +818,15 @@ button:disabled {
 
 .field-ok {
   color: var(--color-success);
+}
+
+/* AIへのメモの対応状況：状態の文と、戻すボタンを横に並べる（狭ければ折り返す） */
+.ai-note-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-3);
 }
 
 .notice {

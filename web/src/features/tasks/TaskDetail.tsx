@@ -10,6 +10,14 @@ import { goBack } from '../../lib/router'
 import type { Task } from '../../lib/types'
 import { AutoTextarea } from '../../components/AutoTextarea'
 
+const doneAtFmt = new Intl.DateTimeFormat('ja-JP', {
+  timeZone: 'Asia/Tokyo',
+  month: 'numeric',
+  day: 'numeric',
+  hour: '2-digit',
+  minute: '2-digit',
+})
+
 export function TaskDetail({ id }: { id: string }) {
   const q = useTask(id)
   if (q.isPending) {
@@ -42,6 +50,8 @@ function TaskForm({ task }: { task: Task }) {
   const [due, setDue] = useState(task.due_date ?? '')
   const [memo, setMemo] = useState(task.memo)
   const [aiNote, setAiNote] = useState(task.ai_note)
+  // AI が付けた「対応済み」を本人が外すか（保存で反映）
+  const [aiNoteDone, setAiNoteDone] = useState(task.ai_note_done_at !== null)
   const [done, setDone] = useState(task.done)
   const [remind, setRemind] = useState(task.remind_at ? isoToJstLocal(task.remind_at) : '')
   const [errors, setErrors] = useState<{ title?: string; date?: string; due?: string; form?: string }>({})
@@ -65,6 +75,8 @@ function TaskForm({ task }: { task: Task }) {
     if ((due || null) !== task.due_date) patch.due_date = due || null
     if (memo !== task.memo) patch.memo = memo
     if (aiNote !== task.ai_note) patch.ai_note = aiNote
+    // 指示を書き換えたときは DB が未対応に戻すので、書き換えずに外すときだけ送る
+    else if (!aiNoteDone && task.ai_note_done_at) patch.ai_note_done_at = null
     if (done !== task.done) {
       patch.done = done
       patch.done_at = done ? new Date().toISOString() : null
@@ -187,8 +199,15 @@ function TaskForm({ task }: { task: Task }) {
               aria-describedby={`${ids.aiNote}-hint`}
             />
             <p id={`${ids.aiNote}-hint`} className="field-hint">
-              連携中のAI（ChatGPT など）への指示です。AIはこの欄を読むだけで、書き換えられません。
+              連携中のAI（ChatGPT など）への指示です。AIはこの欄を読むだけで、書き換えられません。AIが指示を実行すると「対応済み」になり、指示を書き換えると未対応に戻ります。
             </p>
+            <AiNoteStatus
+              hasNote={task.ai_note !== ''}
+              edited={aiNote !== task.ai_note}
+              doneAt={task.ai_note_done_at}
+              keepDone={aiNoteDone}
+              onChange={setAiNoteDone}
+            />
           </div>
 
           <div className="field">
@@ -247,6 +266,45 @@ function TaskForm({ task }: { task: Task }) {
           })
         }
       />
+    </div>
+  )
+}
+
+/** AIへのメモの対応状況（保存済みの指示について。変更は保存で反映する） */
+function AiNoteStatus({
+  hasNote,
+  edited,
+  doneAt,
+  keepDone,
+  onChange,
+}: {
+  hasNote: boolean
+  edited: boolean
+  doneAt: string | null
+  keepDone: boolean
+  onChange: (done: boolean) => void
+}) {
+  if (!hasNote) return null
+  if (edited) {
+    return doneAt ? <p className="field-hint">保存すると、書き換えた指示は未対応になります。</p> : null
+  }
+  if (!doneAt) return <p className="field-hint">AIはまだ対応していません。</p>
+  if (!keepDone) {
+    return (
+      <div className="ai-note-status">
+        <p className="field-hint">保存すると未対応に戻ります。</p>
+        <button type="button" className="btn btn-secondary" onClick={() => onChange(true)}>
+          取り消す
+        </button>
+      </div>
+    )
+  }
+  return (
+    <div className="ai-note-status">
+      <p className="field-ok">✓ AIが対応済み（{doneAtFmt.format(new Date(doneAt))}）</p>
+      <button type="button" className="btn btn-secondary" onClick={() => onChange(false)}>
+        未対応に戻す
+      </button>
     </div>
   )
 }

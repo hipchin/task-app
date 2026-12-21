@@ -9,6 +9,8 @@ export interface Task {
   memo: string
   /** AIへのメモ：本人が連携先の AI に宛てた指示。AI からは変更できない */
   ai_note: string
+  /** AI が ai_note の指示を実行して付けた「対応済み」の時刻。null＝未対応。本人が ai_note を書き換えると null に戻る */
+  ai_note_done_at: string | null
   date: DateStr
   due_date: DateStr | null
   done: boolean
