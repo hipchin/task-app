@@ -31,6 +31,19 @@ export const IconRepeat = (p: P) => (
     <path d="M21 13v2a3 3 0 0 1-3 3H3" />
   </Svg>
 )
+/** AIへのメモ（未対応） */
+export const IconAiNote = (p: P) => (
+  <Svg {...p}>
+    <path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z" />
+  </Svg>
+)
+/** AIへのメモ（対応済み）：吹き出しにチェック */
+export const IconAiNoteDone = (p: P) => (
+  <Svg {...p}>
+    <path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z" />
+    <path d="M9 12l2 2 4-4" />
+  </Svg>
+)
 export const IconClip = (p: P) => (
   <Svg {...p}>
     <path d="M21 11.5l-8.6 8.6a5 5 0 0 1-7.1-7.1l8.6-8.6a3.3 3.3 0 0 1 4.7 4.7l-8.6 8.6a1.7 1.7 0 0 1-2.4-2.4l7.9-7.9" />

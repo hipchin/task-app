@@ -159,6 +159,45 @@ test('詳細画面でメモを編集し、日付を変更できる', async ({ pa
   await expect(page.getByLabel('AIへのメモ（任意）')).toHaveValue('見積もりを集めておいて')
 })
 
+test('AIへのメモの対応済みが一覧と詳細で分かり、未対応に戻せる。指示を書き換えると未対応に戻る', async ({ page }) => {
+  const { url, service } = localSupabase()
+  const admin = createClient(url, service, { auth: { persistSession: false } })
+  const { id: userId } = credentials()
+  const t = `AI対応 ${Date.now()}`
+  const { data, error } = await admin
+    .from('tasks')
+    .insert({ user_id: userId, title: t, date: TODAY, ai_note: '候補を調べて', ai_note_done_at: new Date().toISOString() })
+    .select('id')
+    .single()
+  if (error) throw error
+  const id = data.id as string
+  const row = day(page, TODAY).locator('li.row', { hasText: t })
+
+  await login(page)
+  await expect(row.getByRole('img', { name: 'AIへのメモ：対応済み' })).toBeVisible()
+  if (process.env.SHOTS) await row.screenshot({ path: `${process.env.SHOTS}/ai-note-row.png` })
+  await row.getByRole('link', { name: `${t} の詳細` }).click()
+  await expect(page.getByText(/✓ AIが対応済み（.+）/)).toBeVisible()
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/ai-note-done.png`, fullPage: true })
+  // 未対応に戻す（保存で反映。取り消しもできる）
+  await page.getByRole('button', { name: '未対応に戻す' }).click()
+  await page.getByRole('button', { name: '取り消す' }).click()
+  await page.getByRole('button', { name: '未対応に戻す' }).click()
+  await page.getByRole('button', { name: '保存' }).click()
+  await expect(row.getByRole('img', { name: 'AIへのメモ：未対応' })).toBeVisible()
+  expect((await admin.from('tasks').select('ai_note_done_at').eq('id', id).single()).data?.ai_note_done_at).toBeNull()
+
+  // 対応済みのあとに指示を書き換えて保存すると、未対応に戻る
+  expect((await admin.from('tasks').update({ ai_note_done_at: new Date().toISOString() }).eq('id', id)).error).toBeNull()
+  await page.reload()
+  await row.getByRole('link', { name: `${t} の詳細` }).click()
+  await page.getByLabel('AIへのメモ（任意）').fill('候補を5つ調べて')
+  await expect(page.getByText('保存すると、書き換えた指示は未対応になります。')).toBeVisible()
+  await page.getByRole('button', { name: '保存' }).click()
+  await expect(row.getByRole('img', { name: 'AIへのメモ：未対応' })).toBeVisible()
+  expect((await admin.from('tasks').select('ai_note_done_at').eq('id', id).single()).data?.ai_note_done_at).toBeNull()
+})
+
 test('画像を3枚添付でき、縮小後は1枚1MB未満', async ({ page }) => {
   await login(page)
   const t = `画像テスト ${Date.now()}`

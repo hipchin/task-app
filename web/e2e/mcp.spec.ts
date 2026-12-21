@@ -138,7 +138,7 @@ test('ChatGPT と同じ手順で接続し、読み書きでき、禁止操作は
   const list = await rpc(fnUrl, token, 'tools/list', {})
   const names = ((list.body as { result: { tools: { name: string }[] } }).result.tools ?? []).map((t) => t.name).sort()
   expect(names).toEqual(
-    ['add_task', 'append_task_memo', 'get_task_images', 'list_open_tasks', 'list_routines', 'list_tasks', 'set_routine_done', 'set_task_done', 'update_task'].sort(),
+    ['add_task', 'append_task_memo', 'get_task_images', 'list_open_tasks', 'list_routines', 'list_tasks', 'mark_ai_note_done', 'set_routine_done', 'set_task_done', 'update_task'].sort(),
   )
 
   // 6. 書き込み：追加・メモ追記・完了。対応中・期間の読み取り
@@ -159,12 +159,45 @@ test('ChatGPT と同じ手順で接続し、読み書きでき、禁止操作は
   const note = `見積もりは3社以上で比較して ${Date.now()}`
   expect((await admin.from('tasks').update({ ai_note: note }).eq('id', taskId)).error).toBeNull()
   const noted = await tool(fnUrl, token, 'list_tasks', { from: jstDate(0), to: jstDate(2) })
-  const notedTasks = (noted.json().days as { tasks: { id: string; ai_note?: string }[] }[]).flatMap((d) => d.tasks)
+  const notedTasks = (noted.json().days as { tasks: { id: string; ai_note?: string; ai_note_done?: boolean }[] }[]).flatMap((d) => d.tasks)
   expect(notedTasks.find((t) => t.id === taskId)?.ai_note).toBe(note)
+  expect(notedTasks.find((t) => t.id === taskId)?.ai_note_done).toBe(false)
   expect((await tool(fnUrl, token, 'set_task_done', { id: taskId, done: true })).isError).toBe(false)
   const { data: row } = await admin.from('tasks').select('done, memo').eq('id', taskId).single()
   expect(row?.done).toBe(true)
   expect(row?.memo).toContain('AI] 見積もりを比較した')
+
+  // 6.05 AIへのメモの対応済み：AI が印を付け、報告をメモに残す。別のタスクで確かめる（後の操作記録の件数を変えない）
+  const instr = `AIへのメモ ${Date.now()}`
+  const { data: nt, error: ntErr } = await admin
+    .from('tasks')
+    .insert({ user_id: userId, title: instr, date: jstDate(1), ai_note: '候補を3つ調べてメモに書いて' })
+    .select('id')
+    .single()
+  expect(ntErr).toBeNull()
+  const noteTaskId = nt?.id as string
+  const { data: plain } = await admin.from('tasks').insert({ user_id: userId, title: `指示なし ${Date.now()}`, date: jstDate(1) }).select('id').single()
+  const noNote = await tool(fnUrl, token, 'mark_ai_note_done', { id: plain?.id })
+  expect(noNote.isError).toBe(true)
+  const marked = await tool(fnUrl, token, 'mark_ai_note_done', { id: noteTaskId, report: '候補A・B・Cを調べた' })
+  expect(marked.isError, marked.text).toBe(false)
+  expect(marked.json().report_appended).toBe(true)
+  const again = await tool(fnUrl, token, 'mark_ai_note_done', { id: noteTaskId })
+  expect(again.json().already_done).toBe(true)
+  const { data: markedRow } = await admin.from('tasks').select('ai_note_done_at, memo').eq('id', noteTaskId).single()
+  expect(markedRow?.ai_note_done_at).not.toBeNull()
+  expect(Math.abs(Date.parse(markedRow?.ai_note_done_at ?? '') - Date.now())).toBeLessThan(60_000)
+  expect(markedRow?.memo).toContain('AI] 候補A・B・Cを調べた')
+  const doneList = await tool(fnUrl, token, 'list_tasks', { from: jstDate(1), to: jstDate(1) })
+  const doneTask = (doneList.json().days as { tasks: { id: string; ai_note_done?: boolean }[] }[]).flatMap((d) => d.tasks).find((t) => t.id === noteTaskId)
+  expect(doneTask?.ai_note_done).toBe(true)
+  const { data: noteActs } = await admin.from('agent_actions').select('summary').eq('target_id', noteTaskId).order('created_at')
+  expect(noteActs?.some((a) => a.summary.includes('AIへのメモを対応済みにした'))).toBe(true)
+  // 本人が指示を書き換えると未対応に戻る。本人は印を外せる
+  expect((await admin.from('tasks').update({ ai_note: '候補を5つに増やして' }).eq('id', noteTaskId)).error).toBeNull()
+  expect((await admin.from('tasks').select('ai_note_done_at').eq('id', noteTaskId).single()).data?.ai_note_done_at).toBeNull()
+  expect((await tool(fnUrl, token, 'mark_ai_note_done', { id: noteTaskId })).isError).toBe(false)
+  expect((await admin.from('tasks').update({ ai_note_done_at: null }).eq('id', noteTaskId)).error).toBeNull()
 
   // 6.1 重複の防止：同じ source_key では1件しかできず、2回目は既存のタスクが返る
   const sourceKey = `gmail:e2e-${Date.now()}`
@@ -232,6 +265,20 @@ test('ChatGPT と同じ手順で接続し、読み書きでき、禁止操作は
   expect(renote.error).not.toBeNull()
   const notedIns = await asGpt.from('tasks').insert({ title: 'GPTの指示付き', date: jstDate(1), ai_note: '自分への指示' })
   expect(notedIns.error).not.toBeNull()
+  // 対応済みの印：AI は外せない・時刻を選べない・指示のないタスクに付けられない・付けて作れない
+  const past = '2020-01-01T00:00:00Z'
+  const stampPast = await asGpt.from('tasks').update({ ai_note_done_at: past }).eq('id', noteTaskId).select('ai_note_done_at').single()
+  expect(stampPast.error).toBeNull()
+  expect(stampPast.data?.ai_note_done_at).not.toBe(past)
+  expect(Date.parse(stampPast.data?.ai_note_done_at ?? '')).toBeGreaterThan(Date.parse('2026-01-01'))
+  const unmark = await asGpt.from('tasks').update({ ai_note_done_at: null }).eq('id', noteTaskId)
+  expect(unmark.error).not.toBeNull()
+  const restamp = await asGpt.from('tasks').update({ ai_note_done_at: new Date().toISOString() }).eq('id', noteTaskId)
+  expect(restamp.error).not.toBeNull()
+  const markPlain = await asGpt.from('tasks').update({ ai_note_done_at: new Date().toISOString() }).eq('id', plain?.id ?? '')
+  expect(markPlain.error).not.toBeNull()
+  const doneIns = await asGpt.from('tasks').insert({ title: 'GPTの対応済み', date: jstDate(1), ai_note_done_at: new Date().toISOString() })
+  expect(doneIns.error).not.toBeNull()
   // 操作記録は直接書けない（DB の変更から自動で作られる）
   const forged = await asGpt.from('agent_actions').insert({ action: 'x', summary: '偽の記録' })
   expect(forged.error).not.toBeNull()
