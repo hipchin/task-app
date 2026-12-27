@@ -7,7 +7,8 @@ import { isDateStr, isoToJstLocal, jstLocalToIso } from '../../lib/date'
 import { errorMessage } from '../../lib/errors'
 import { useOnline } from '../../lib/online'
 import { goBack } from '../../lib/router'
-import type { Task } from '../../lib/types'
+import { activeAiNote, doneAiNotes, keepAppendedMemo } from '../../lib/aiNote'
+import type { AiNoteRecord, Task } from '../../lib/types'
 import { AutoTextarea } from '../../components/AutoTextarea'
 
 const doneAtFmt = new Intl.DateTimeFormat('ja-JP', {
@@ -48,10 +49,11 @@ function TaskForm({ task }: { task: Task }) {
   const [title, setTitle] = useState(task.title)
   const [date, setDate] = useState(task.date)
   const [due, setDue] = useState(task.due_date ?? '')
-  const [memo, setMemo] = useState(task.memo)
-  const [aiNote, setAiNote] = useState(task.ai_note)
-  // AI が付けた「対応済み」を本人が外すか（保存で反映）
-  const [aiNoteDone, setAiNoteDone] = useState(task.ai_note_done_at !== null)
+  // メモと AIへのメモは、開いている間に AI が変えることがある。触るまでは null にして、常に最新を表示する
+  const [memoEdit, setMemoEdit] = useState<{ base: string; text: string } | null>(null)
+  const memo = memoEdit?.text ?? task.memo
+  const [aiNoteEdit, setAiNoteEdit] = useState<string | null>(null)
+  const aiNote = aiNoteEdit ?? activeAiNote(task)
   const [done, setDone] = useState(task.done)
   const [remind, setRemind] = useState(task.remind_at ? isoToJstLocal(task.remind_at) : '')
   const [errors, setErrors] = useState<{ title?: string; date?: string; due?: string; form?: string }>({})
@@ -73,10 +75,12 @@ function TaskForm({ task }: { task: Task }) {
     if (title.trim() !== task.title) patch.title = title.trim()
     if (date !== task.date) patch.date = date
     if ((due || null) !== task.due_date) patch.due_date = due || null
-    if (memo !== task.memo) patch.memo = memo
-    if (aiNote !== task.ai_note) patch.ai_note = aiNote
-    // 指示を書き換えたときは DB が未対応に戻すので、書き換えずに外すときだけ送る
-    else if (!aiNoteDone && task.ai_note_done_at) patch.ai_note_done_at = null
+    if (memoEdit && memoEdit.text !== memoEdit.base) patch.memo = keepAppendedMemo(memoEdit.base, memoEdit.text, task.memo)
+    if (aiNote !== activeAiNote(task)) {
+      patch.ai_note = aiNote
+      // 前と同じ文でもう一度依頼したときも、未対応に戻す（前のメモは DB が履歴に残す）
+      patch.ai_note_done_at = null
+    }
     if (done !== task.done) {
       patch.done = done
       patch.done_at = done ? new Date().toISOString() : null
@@ -184,7 +188,12 @@ function TaskForm({ task }: { task: Task }) {
             <label className="field-label" htmlFor={ids.memo}>
               メモ
             </label>
-            <AutoTextarea id={ids.memo} value={memo} onChange={setMemo} maxLength={20000} />
+            <AutoTextarea
+              id={ids.memo}
+              value={memo}
+              onChange={(text) => setMemoEdit((e) => ({ base: e?.base ?? task.memo, text }))}
+              maxLength={20000}
+            />
           </div>
 
           <div className="field">
@@ -194,19 +203,25 @@ function TaskForm({ task }: { task: Task }) {
             <AutoTextarea
               id={ids.aiNote}
               value={aiNote}
-              onChange={setAiNote}
+              onChange={setAiNoteEdit}
               maxLength={2000}
               aria-describedby={`${ids.aiNote}-hint`}
             />
             <p id={`${ids.aiNote}-hint`} className="field-hint">
-              連携中のAI（ChatGPT など）への指示です。AIはこの欄を読むだけで、書き換えられません。AIが指示を実行すると「対応済み」になり、指示を書き換えると未対応に戻ります。
+              連携中のAI（ChatGPT など）への指示です。AIはこの欄を読むだけで、書き換えられません。AIが対応すると、この欄は空になり「対応済みの履歴」に移ります。
             </p>
-            <AiNoteStatus
-              hasNote={task.ai_note !== ''}
-              edited={aiNote !== task.ai_note}
-              doneAt={task.ai_note_done_at}
-              keepDone={aiNoteDone}
-              onChange={setAiNoteDone}
+            {aiNote && aiNoteEdit === null ? <p className="field-hint">AIはまだ対応していません。</p> : null}
+            <AiNoteHistory
+              records={doneAiNotes(task)}
+              // 書きかけの依頼を消さないよう、欄が空のときだけ出す
+              onReuse={
+                online && !aiNote
+                  ? (note) => {
+                      setAiNoteEdit(note)
+                      document.getElementById(ids.aiNote)?.focus()
+                    }
+                  : undefined
+              }
             />
           </div>
 
@@ -270,41 +285,25 @@ function TaskForm({ task }: { task: Task }) {
   )
 }
 
-/** AIへのメモの対応状況（保存済みの指示について。変更は保存で反映する） */
-function AiNoteStatus({
-  hasNote,
-  edited,
-  doneAt,
-  keepDone,
-  onChange,
-}: {
-  hasNote: boolean
-  edited: boolean
-  doneAt: string | null
-  keepDone: boolean
-  onChange: (done: boolean) => void
-}) {
-  if (!hasNote) return null
-  if (edited) {
-    return doneAt ? <p className="field-hint">保存すると、書き換えた指示は未対応になります。</p> : null
-  }
-  if (!doneAt) return <p className="field-hint">AIはまだ対応していません。</p>
-  if (!keepDone) {
-    return (
-      <div className="ai-note-status">
-        <p className="field-hint">保存すると未対応に戻ります。</p>
-        <button type="button" className="btn btn-secondary" onClick={() => onChange(true)}>
-          取り消す
-        </button>
-      </div>
-    )
-  }
+/** 対応済みの AIへのメモ。片付いたものなので初期値は閉じる */
+function AiNoteHistory({ records, onReuse }: { records: AiNoteRecord[]; onReuse?: (note: string) => void }) {
+  if (records.length === 0) return null
   return (
-    <div className="ai-note-status">
-      <p className="field-ok">✓ AIが対応済み（{doneAtFmt.format(new Date(doneAt))}）</p>
-      <button type="button" className="btn btn-secondary" onClick={() => onChange(false)}>
-        未対応に戻す
-      </button>
-    </div>
+    <details className="ai-note-history">
+      <summary>対応済みの履歴（{records.length}件）</summary>
+      <ol className="plain-list">
+        {records.map((r) => (
+          <li key={r.done_at}>
+            <p className="field-ok">✓ AIが対応済み（{doneAtFmt.format(new Date(r.done_at))}）</p>
+            <p className="ai-note-history-text">{r.note}</p>
+            {onReuse ? (
+              <button type="button" className="btn btn-secondary" onClick={() => onReuse(r.note)}>
+                もう一度依頼する
+              </button>
+            ) : null}
+          </li>
+        ))}
+      </ol>
+    </details>
   )
 }

@@ -187,6 +187,7 @@ export function useAddTask() {
         memo: '',
         ai_note: '',
         ai_note_done_at: null,
+        ai_note_history: [],
         done: false,
         done_at: null,
         remind_at: null,

@@ -2,6 +2,12 @@ import type { DateStr } from './date.ts'
 
 export type RuleType = 'daily' | 'weekly' | 'monthly' | 'weekdays'
 
+/** 対応済みになった AIへのメモ */
+export interface AiNoteRecord {
+  note: string
+  done_at: string
+}
+
 export interface Task {
   id: string
   user_id: string
@@ -11,6 +17,8 @@ export interface Task {
   ai_note: string
   /** AI が ai_note の指示を実行して付けた「対応済み」の時刻。null＝未対応。本人が ai_note を書き換えると null に戻る */
   ai_note_done_at: string | null
+  /** 新しい依頼に置き換わった、過去の対応済みメモ（古い順）。DB のトリガーだけが書く */
+  ai_note_history: AiNoteRecord[]
   date: DateStr
   due_date: DateStr | null
   done: boolean

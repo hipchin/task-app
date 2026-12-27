@@ -159,43 +159,88 @@ test('詳細画面でメモを編集し、日付を変更できる', async ({ pa
   await expect(page.getByLabel('AIへのメモ（任意）')).toHaveValue('見積もりを集めておいて')
 })
 
-test('AIへのメモの対応済みが一覧と詳細で分かり、未対応に戻せる。指示を書き換えると未対応に戻る', async ({ page }) => {
+test('AIへのメモ：対応済みになると欄から消えて履歴に移り、新しい依頼を書ける。タスクの完了とは独立', async ({ page }) => {
   const { url, service } = localSupabase()
   const admin = createClient(url, service, { auth: { persistSession: false } })
-  const { id: userId } = credentials()
   const t = `AI対応 ${Date.now()}`
-  const { data, error } = await admin
-    .from('tasks')
-    .insert({ user_id: userId, title: t, date: TODAY, ai_note: '候補を調べて', ai_note_done_at: new Date().toISOString() })
-    .select('id')
-    .single()
-  if (error) throw error
-  const id = data.id as string
   const row = day(page, TODAY).locator('li.row', { hasText: t })
+  const field = page.getByLabel('AIへのメモ（任意）')
+  const memo = page.getByLabel('メモ', { exact: true })
+  const history = page.locator('details.ai-note-history')
+  const openDetail = () => row.getByRole('link', { name: `${t} の詳細` }).click()
+  const save = async () => {
+    await page.getByRole('button', { name: '保存' }).click()
+    await expect(row).toBeVisible()
+  }
+  const db = async () => {
+    const { data, error } = await admin.from('tasks').select('id, done, memo, ai_note, ai_note_done_at, ai_note_history').eq('title', t).single()
+    if (error) throw error
+    return data
+  }
+  const markDone = async (id: string, memoText: string) => {
+    const { error } = await admin.from('tasks').update({ ai_note_done_at: new Date().toISOString(), memo: memoText }).eq('id', id)
+    if (error) throw error
+  }
 
+  // 新規メモ：未対応。履歴は出ない
   await login(page)
-  await expect(row.getByRole('img', { name: 'AIへのメモ：対応済み' })).toBeVisible()
-  if (process.env.SHOTS) await row.screenshot({ path: `${process.env.SHOTS}/ai-note-row.png` })
-  await row.getByRole('link', { name: `${t} の詳細` }).click()
-  await expect(page.getByText(/✓ AIが対応済み（.+）/)).toBeVisible()
-  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/ai-note-done.png`, fullPage: true })
-  // 未対応に戻す（保存で反映。取り消しもできる）
-  await page.getByRole('button', { name: '未対応に戻す' }).click()
-  await page.getByRole('button', { name: '取り消す' }).click()
-  await page.getByRole('button', { name: '未対応に戻す' }).click()
-  await page.getByRole('button', { name: '保存' }).click()
+  await quickAdd(page, [t])
+  await openDetail()
+  await expect(history).toHaveCount(0)
+  await field.fill('候補を調べて')
+  await save()
   await expect(row.getByRole('img', { name: 'AIへのメモ：未対応' })).toBeVisible()
-  expect((await admin.from('tasks').select('ai_note_done_at').eq('id', id).single()).data?.ai_note_done_at).toBeNull()
+  await openDetail()
+  await expect(page.getByText('AIはまだ対応していません。')).toBeVisible()
+  const { id } = await db()
 
-  // 対応済みのあとに指示を書き換えて保存すると、未対応に戻る
-  expect((await admin.from('tasks').update({ ai_note_done_at: new Date().toISOString() }).eq('id', id)).error).toBeNull()
-  await page.reload()
-  await row.getByRole('link', { name: `${t} の詳細` }).click()
-  await page.getByLabel('AIへのメモ（任意）').fill('候補を5つ調べて')
-  await expect(page.getByText('保存すると、書き換えた指示は未対応になります。')).toBeVisible()
-  await page.getByRole('button', { name: '保存' }).click()
+  // 開いたまま AI が対応：欄は空になり、結果がメモに出る。元の文は閉じた履歴の中
+  await markDone(id, '[AI] 候補A・B')
+  await expect(memo).toHaveValue('[AI] 候補A・B')
+  await expect(field).toHaveValue('')
+  await expect(history.getByText('候補を調べて')).toBeHidden()
+  await history.getByText('対応済みの履歴（1件）').click()
+  await expect(history.getByText('候補を調べて')).toBeVisible()
+  await expect(history.getByText(/✓ AIが対応済み（.+）/)).toBeVisible()
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/ai-history.png`, fullPage: true })
+
+  // タスクだけ完了にしても、対応済みの状態と履歴は変わらない
+  await page.getByLabel('完了', { exact: true }).check()
+  await save()
+  await expect(row.getByRole('img', { name: 'AIへのメモ：対応済み' })).toBeVisible()
+  expect(await db()).toMatchObject({ done: true, ai_note: '候補を調べて', ai_note_history: [] })
+  expect((await db()).ai_note_done_at).not.toBeNull()
+
+  // 新しい依頼：未対応になり、過去の依頼は履歴に残る。タスクは完了のまま、AI の結果も残る
+  await openDetail()
+  await field.fill('候補を5つに増やして')
+  await save()
   await expect(row.getByRole('img', { name: 'AIへのメモ：未対応' })).toBeVisible()
-  expect((await admin.from('tasks').select('ai_note_done_at').eq('id', id).single()).data?.ai_note_done_at).toBeNull()
+  expect(await db()).toMatchObject({
+    done: true,
+    memo: '[AI] 候補A・B',
+    ai_note: '候補を5つに増やして',
+    ai_note_done_at: null,
+    ai_note_history: [{ note: '候補を調べて' }],
+  })
+
+  // メモの編集中に AI が追記しても、保存で消えない
+  await openDetail()
+  await expect(field).toHaveValue('候補を5つに増やして')
+  await memo.fill('自分の追記')
+  await markDone(id, '[AI] 候補A・B\n\n[AI] 候補C')
+  await expect(history.getByText('対応済みの履歴（2件）')).toBeVisible()
+  await expect(memo).toHaveValue('自分の追記')
+
+  // 同じ文でもう一度依頼しても、前の分は履歴に残る
+  await history.getByText('対応済みの履歴（2件）').click()
+  await history.getByRole('button', { name: 'もう一度依頼する' }).first().click()
+  await expect(field).toHaveValue('候補を5つに増やして')
+  await expect(field).toBeFocused()
+  await save()
+  const last = await db()
+  expect(last).toMatchObject({ ai_note: '候補を5つに増やして', ai_note_done_at: null, memo: '自分の追記\n\n[AI] 候補C' })
+  expect((last.ai_note_history as { note: string }[]).map((h) => h.note)).toEqual(['候補を調べて', '候補を5つに増やして'])
 })
 
 test('画像を3枚添付でき、縮小後は1枚1MB未満', async ({ page }) => {
