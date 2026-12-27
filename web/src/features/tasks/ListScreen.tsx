@@ -15,11 +15,12 @@ import { errorMessage } from '../../lib/errors'
 import type { Routine, RoutineLogWithAttachments, TaskWithAttachments } from '../../lib/types'
 import { useAddTask, useOpenTasks, useTasks, useToggleTask } from './api'
 import { openTaskNote } from '../../lib/openTasks'
+import { activeAiNote } from '../../lib/aiNote'
 import { buildDayGroups, oldestDate, splitOpenTasks, type DayGroup } from '../../lib/listView'
 import { useRoutineLogs, useRoutines, useToggleRoutine } from '../routines/api'
 import { useToast } from '../../components/toastContext'
 import { Link } from '../../components/Link'
-import { IconAiNote, IconAiNoteDone, IconChevronLeft, IconChevronRight, IconClip, IconPlus, IconRepeat } from '../../components/Icons'
+import { IconAiNote, IconChevronLeft, IconChevronRight, IconClip, IconPlus, IconRepeat } from '../../components/Icons'
 
 // 上のカードに出す日（アプリを開き直したら今日に戻す）
 const SELECTED_KEY = 'task-app:list-selected'
@@ -394,7 +395,7 @@ function TaskItem({
       done={task.done}
       repeat={false}
       clip={task.attachments.length > 0}
-      aiNote={task.ai_note ? (task.ai_note_done_at ? 'done' : 'pending') : undefined}
+      aiNote={activeAiNote(task) !== ''}
       note={note}
       disabled={!online}
       detail={{ name: 'task', id: task.id }}
@@ -503,8 +504,8 @@ function TaskRow({
   done: boolean
   repeat: boolean
   clip: boolean
-  /** AIへのメモの状態（タスクだけ。メモがなければ undefined） */
-  aiNote?: 'pending' | 'done'
+  /** 未対応の AIへのメモがあるか（タスクだけ） */
+  aiNote?: boolean
   note?: { text: string; overdue: boolean }
   disabled: boolean
   detail: Parameters<typeof Link>[0]['to']
@@ -535,11 +536,7 @@ function TaskRow({
         )}
       </button>
       {repeat ? <IconRepeat className="icon icon-sm row-icon" title="ルーティーン" /> : null}
-      {aiNote === 'done' ? (
-        <IconAiNoteDone className="icon icon-sm row-icon row-icon-ai-done" title="AIへのメモ：対応済み" />
-      ) : aiNote === 'pending' ? (
-        <IconAiNote className="icon icon-sm row-icon" title="AIへのメモ：未対応" />
-      ) : null}
+      {aiNote ? <IconAiNote className="icon icon-sm row-icon" title="AIへのメモ：未対応" /> : null}
       {clip ? <IconClip className="icon icon-sm row-icon" title="画像あり" /> : null}
       <Link to={detail} className="icon-btn row-detail" aria-label={`${title} の詳細`}>
         <IconChevronRight />
