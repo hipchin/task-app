@@ -207,12 +207,17 @@ test('AIへのメモ：対応済みになると欄から消えて履歴に移り
   // タスクだけ完了にしても、対応済みの状態と履歴は変わらない
   await page.getByLabel('完了', { exact: true }).check()
   await save()
-  await expect(row.getByRole('img', { name: 'AIへのメモ：対応済み' })).toBeVisible()
+  // 一覧のアイコンは未対応のときだけ。対応済みなら出さない（タスクの行は残る）
+  await expect(row.getByRole('checkbox')).toBeChecked()
+  await expect(row.getByRole('img')).toHaveCount(0)
+  if (process.env.SHOTS) await row.screenshot({ path: `${process.env.SHOTS}/ai-done-row.png` })
   expect(await db()).toMatchObject({ done: true, ai_note: '候補を調べて', ai_note_history: [] })
   expect((await db()).ai_note_done_at).not.toBeNull()
 
   // 新しい依頼：未対応になり、過去の依頼は履歴に残る。タスクは完了のまま、AI の結果も残る
   await openDetail()
+  await expect(memo).toHaveValue('[AI] 候補A・B')
+  await expect(history.getByText('対応済みの履歴（1件）')).toBeVisible()
   await field.fill('候補を5つに増やして')
   await save()
   await expect(row.getByRole('img', { name: 'AIへのメモ：未対応' })).toBeVisible()

@@ -461,11 +461,6 @@ button:disabled {
   color: var(--color-text-tertiary);
 }
 
-/* AIへのメモの対応済み：形（チェック）でも区別できるので色は補助 */
-.row-icon-ai-done {
-  color: var(--color-success);
-}
-
 .row-detail {
   color: var(--color-text-tertiary);
 }
