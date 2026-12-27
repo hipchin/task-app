@@ -193,9 +193,15 @@ test('ChatGPT と同じ手順で接続し、読み書きでき、禁止操作は
   expect(doneTask?.ai_note_done).toBe(true)
   const { data: noteActs } = await admin.from('agent_actions').select('summary').eq('target_id', noteTaskId).order('created_at')
   expect(noteActs?.some((a) => a.summary.includes('AIへのメモを対応済みにした'))).toBe(true)
-  // 本人が指示を書き換えると未対応に戻る。本人は印を外せる
+  // 本人が指示を書き換えると未対応に戻り、元の指示は履歴に残る。AI には新しい指示だけが未対応として見える
   expect((await admin.from('tasks').update({ ai_note: '候補を5つに増やして' }).eq('id', noteTaskId)).error).toBeNull()
   expect((await admin.from('tasks').select('ai_note_done_at').eq('id', noteTaskId).single()).data?.ai_note_done_at).toBeNull()
+  const { data: hist } = await admin.from('tasks').select('ai_note_history').eq('id', noteTaskId).single()
+  expect(hist?.ai_note_history).toEqual([{ note: '候補を3つ調べてメモに書いて', done_at: expect.any(String) }])
+  const relist = await tool(fnUrl, token, 'list_tasks', { from: jstDate(1), to: jstDate(1) })
+  const relisted = (relist.json().days as { tasks: { id: string }[] }[]).flatMap((d) => d.tasks).find((t) => t.id === noteTaskId)
+  expect(relisted).toMatchObject({ ai_note: '候補を5つに増やして', ai_note_done: false })
+  expect(relisted).not.toHaveProperty('ai_note_history')
   expect((await tool(fnUrl, token, 'mark_ai_note_done', { id: noteTaskId })).isError).toBe(false)
   expect((await admin.from('tasks').update({ ai_note_done_at: null }).eq('id', noteTaskId)).error).toBeNull()
 
@@ -279,6 +285,14 @@ test('ChatGPT と同じ手順で接続し、読み書きでき、禁止操作は
   expect(markPlain.error).not.toBeNull()
   const doneIns = await asGpt.from('tasks').insert({ title: 'GPTの対応済み', date: jstDate(1), ai_note_done_at: new Date().toISOString() })
   expect(doneIns.error).not.toBeNull()
+  // 履歴は AI からも本人側の API からも書き換えられない（DB のトリガーだけが書く）
+  const fake = [{ note: '偽の履歴', done_at: past }]
+  await asGpt.from('tasks').update({ ai_note_history: fake }).eq('id', noteTaskId)
+  await admin.from('tasks').update({ ai_note_history: [] }).eq('id', noteTaskId)
+  const { data: kept } = await admin.from('tasks').select('ai_note_history').eq('id', noteTaskId).single()
+  expect(kept?.ai_note_history).toMatchObject([{ note: '候補を3つ調べてメモに書いて' }, { note: '候補を5つに増やして' }])
+  const histIns = await asGpt.from('tasks').insert({ title: 'GPTの偽履歴', date: jstDate(1), ai_note_history: fake }).select('ai_note_history').single()
+  expect(histIns.data?.ai_note_history).toEqual([])
   // 操作記録は直接書けない（DB の変更から自動で作られる）
   const forged = await asGpt.from('agent_actions').insert({ action: 'x', summary: '偽の記録' })
   expect(forged.error).not.toBeNull()
